@@ -1,0 +1,462 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Цветовая палитра (мягкий графит без неона)
+local THEME = {
+	Bg = Color3.fromRGB(20, 21, 24),
+	Panel = Color3.fromRGB(28, 30, 34),
+	Card = Color3.fromRGB(35, 38, 43),
+	Stroke = Color3.fromRGB(52, 56, 64),
+	Text = Color3.fromRGB(235, 238, 242),
+	Muted = Color3.fromRGB(150, 156, 166),
+	Accent = Color3.fromRGB(98, 132, 184), -- спокойный стальной синий
+	Success = Color3.fromRGB(76, 153, 118),
+	Danger = Color3.fromRGB(178, 82, 82),
+}
+
+local TWEEN_FAST = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local TWEEN_MED = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+-- Очистка старого интерфейса при перезапуске
+if playerGui:FindFirstChild("MM2CleanUI") then
+	playerGui.MM2CleanUI:Destroy()
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MM2CleanUI"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+-- Вспомогательные функции для аккуратных элементов
+local function addCorner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius or 8)
+	c.Parent = parent
+	return c
+end
+
+local function addStroke(parent, color, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = color or THEME.Stroke
+	s.Thickness = thickness or 1
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+	return s
+end
+
+local function addPadding(parent, pad)
+	local p = Instance.new("UIPadding")
+	p.PaddingTop = UDim.new(0, pad)
+	p.PaddingBottom = UDim.new(0, pad)
+	p.PaddingLeft = UDim.new(0, pad)
+	p.PaddingRight = UDim.new(0, pad)
+	p.Parent = parent
+	return p
+end
+
+-- Главное окно (изначально чуть уменьшено для анимации открытия)
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainWindow"
+mainFrame.Size = UDim2.fromOffset(480, 310)
+mainFrame.Position = UDim2.new(0.5, -240, 0.5, -155)
+mainFrame.BackgroundColor3 = THEME.Bg
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+addCorner(mainFrame, 12)
+addStroke(mainFrame, THEME.Stroke, 1)
+
+local uiScale = Instance.new("UIScale")
+uiScale.Scale = 0.94
+uiScale.Parent = mainFrame
+
+-- Шапка окна (для перетаскивания и сворачивания)
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 42)
+topBar.BackgroundColor3 = THEME.Panel
+topBar.BorderSizePixel = 0
+topBar.Parent = mainFrame
+addStroke(topBar, THEME.Stroke, 1)
+
+addPadding(topBar, 12)
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(0.7, 0, 1, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "MM2  •  Utility"
+titleLabel.TextColor3 = THEME.Text
+titleLabel.TextSize = 15
+titleLabel.Font = Enum.Font.GothamSemibold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = topBar
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.fromOffset(78, 26)
+toggleBtn.Position = UDim2.new(1, -78, 0.5, -13)
+toggleBtn.BackgroundColor3 = THEME.Card
+toggleBtn.Text = "Скрыть"
+toggleBtn.TextColor3 = THEME.Muted
+toggleBtn.TextSize = 12
+toggleBtn.Font = Enum.Font.GothamMedium
+toggleBtn.AutoButtonColor = false
+toggleBtn.Parent = topBar
+addCorner(toggleBtn, 6)
+addStroke(toggleBtn, THEME.Stroke, 1)
+
+-- Плавное перетаскивание за шапку
+do
+	local dragging, dragStart, startPos
+	topBar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = mainFrame.Position
+		end
+	end)
+	topBar.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+	RunService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			mainFrame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+-- Контейнер тела окна
+local bodyFrame = Instance.new("Frame")
+bodyFrame.Size = UDim2.new(1, 0, 1, -42)
+bodyFrame.Position = UDim2.fromOffset(0, 42)
+bodyFrame.BackgroundTransparency = 1
+bodyFrame.Parent = mainFrame
+
+-- Боковая панель вкладок
+local sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 132, 1, 0)
+sidebar.BackgroundColor3 = THEME.Panel
+sidebar.BorderSizePixel = 0
+sidebar.Parent = bodyFrame
+addStroke(sidebar, THEME.Stroke, 1)
+addPadding(sidebar, 10)
+
+local sideList = Instance.new("UIListLayout")
+sideList.Padding = UDim.new(0, 6)
+sideList.SortOrder = Enum.SortOrder.LayoutOrder
+sideList.Parent = sidebar
+
+-- Область контента
+local contentArea = Instance.new("Frame")
+contentArea.Size = UDim2.new(1, -132, 1, 0)
+contentArea.Position = UDim2.fromOffset(132, 0)
+contentArea.BackgroundTransparency = 1
+contentArea.Parent = bodyFrame
+addPadding(contentArea, 12)
+
+local pages = {}
+local tabButtons = {}
+
+local function createPage(name, order)
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 3
+	page.ScrollBarImageColor3 = THEME.Stroke
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.Visible = false
+	page.Parent = contentArea
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = page
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 34)
+	btn.LayoutOrder = order
+	btn.BackgroundColor3 = THEME.Panel
+	btn.Text = name
+	btn.TextColor3 = THEME.Muted
+	btn.TextSize = 13
+	btn.Font = Enum.Font.GothamMedium
+	btn.AutoButtonColor = false
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.Parent = sidebar
+	addCorner(btn, 7)
+	addPadding(btn, 10)
+
+	btn.MouseEnter:Connect(function()
+		if pages[name] and not pages[name].Visible then
+			TweenService:Create(btn, TWEEN_FAST, { BackgroundColor3 = THEME.Card, TextColor3 = THEME.Text }):Play()
+		end
+	end)
+	btn.MouseLeave:Connect(function()
+		if pages[name] and not pages[name].Visible then
+			TweenService:Create(btn, TWEEN_FAST, { BackgroundColor3 = THEME.Panel, TextColor3 = THEME.Muted }):Play()
+		end
+	end)
+
+	pages[name] = page
+	tabButtons[name] = btn
+	return page, btn
+end
+
+local function switchTab(name)
+	for tabName, page in pairs(pages) do
+		local btn = tabButtons[tabName]
+		local active = (tabName == name)
+		page.Visible = active
+		TweenService:Create(btn, TWEEN_FAST, {
+			BackgroundColor3 = active and THEME.Card or THEME.Panel,
+			TextColor3 = active and THEME.Text or THEME.Muted,
+		}):Play()
+	end
+end
+
+-- Элемент переключателя с плавным ползунком
+local function createToggleRow(parent, title, subtitle, defaultState, callback)
+	local state = defaultState or false
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, 0, 0, 54)
+	card.BackgroundColor3 = THEME.Card
+	card.BorderSizePixel = 0
+	card.Parent = parent
+	addCorner(card, 8)
+	addStroke(card, THEME.Stroke, 1)
+	addPadding(card, 10)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0.75, 0, 0, 20)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = title
+	lbl.TextColor3 = THEME.Text
+	lbl.TextSize = 13
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = card
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.new(0.75, 0, 0, 16)
+	sub.Position = UDim2.fromOffset(0, 20)
+	sub.BackgroundTransparency = 1
+	sub.Text = subtitle
+	sub.TextColor3 = THEME.Muted
+	sub.TextSize = 11
+	sub.Font = Enum.Font.Gotham
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.Parent = card
+
+	local track = Instance.new("TextButton")
+	track.Size = UDim2.fromOffset(44, 24)
+	track.Position = UDim2.new(1, -44, 0.5, -12)
+	track.BackgroundColor3 = state and THEME.Accent or THEME.Panel
+	track.Text = ""
+	track.AutoButtonColor = false
+	track.Parent = card
+	addCorner(track, 12)
+	addStroke(track, THEME.Stroke, 1)
+
+	local knob = Instance.new("Frame")
+	knob.Size = UDim2.fromOffset(18, 18)
+	knob.Position = state and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3)
+	knob.BackgroundColor3 = THEME.Text
+	knob.BorderSizePixel = 0
+	knob.Parent = track
+	addCorner(knob, 9)
+
+	local function setVisual(val)
+		state = val
+		TweenService:Create(track, TWEEN_FAST, {
+			BackgroundColor3 = state and THEME.Accent or THEME.Panel
+		}):Play()
+		TweenService:Create(knob, TWEEN_FAST, {
+			Position = state and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3)
+		}):Play()
+		if callback then
+			task.spawn(callback, state)
+		end
+	end
+
+	track.MouseButton1Click:Connect(function()
+		setVisual(not state)
+	end)
+
+	return setVisual
+end
+
+-- Вкладка 1: Игроки и роли
+local rolesPage, rolesBtn = createPage("Роли", 1)
+rolesBtn.MouseButton1Click:Connect(function() switchTab("Роли") end)
+
+local statusBanner = Instance.new("Frame")
+statusBanner.Size = UDim2.new(1, 0, 0, 42)
+statusBanner.BackgroundColor3 = THEME.Card
+statusBanner.Parent = rolesPage
+addCorner(statusBanner, 8)
+addStroke(statusBanner, THEME.Stroke, 1)
+addPadding(statusBanner, 10)
+
+local statusText = Instance.new("TextLabel")
+statusText.Size = UDim2.fromScale(1, 1)
+statusText.BackgroundTransparency = 1
+statusText.Text = "Ожидание проверки ролей в раунде..."
+statusText.TextColor3 = THEME.Muted
+statusText.TextSize = 12
+statusText.Font = Enum.Font.GothamMedium
+statusText.TextXAlignment = Enum.TextXAlignment.Left
+statusText.Parent = statusBanner
+
+local function detectRole(plr)
+	-- Проверка рюкзака и персонажа на стандартные предметы MM2
+	local backpack = plr:FindFirstChildOfClass("Backpack")
+	local char = plr.Character
+
+	local function hasKnife(container)
+		if not container then return false end
+		for _, item in ipairs(container:GetChildren()) do
+			if item:IsA("Tool") and (item.Name == "Knife" or item.Name:lower():find("knife")) then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function hasGun(container)
+		if not container then return false end
+		for _, item in ipairs(container:GetChildren()) do
+			if item:IsA("Tool") and (item.Name == "Gun" or item.Name == "Revolver" or item.Name:lower():find("gun")) then
+				return true
+			end
+		end
+		return false
+	end
+
+	if hasKnife(backpack) or hasKnife(char) then
+		return "Murderer", THEME.Danger
+	elseif hasGun(backpack) or hasGun(char) then
+		return "Sheriff", THEME.Accent
+	end
+	return "Innocent", THEME.Success
+end
+
+task.spawn(function()
+	while screenGui.Parent do
+		local murdererName, sheriffName = "—", "—"
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local role = detectRole(plr)
+			if role == "Murderer" then
+				murdererName = plr.DisplayName
+			elseif role == "Sheriff" then
+				sheriffName = plr.DisplayName
+			end
+		end
+		statusText.Text = string.format("Murderer: %s   |   Sheriff: %s", murdererName, sheriffName)
+		task.wait(1)
+	end
+end)
+
+-- Вкладка 2: Движение и сбор
+local movePage, moveBtn = createPage("Движение", 2)
+moveBtn.MouseButton1Click:Connect(function() switchTab("Движение") end)
+
+local speedEnabled = false
+local targetSpeed = 24
+
+createToggleRow(
+	movePage,
+	"Ускорение бега",
+	"Плавно повышает WalkSpeed персонажа до 24",
+	false,
+	function(enabled)
+		speedEnabled = enabled
+	end
+)
+
+local coinAutoCollect = false
+createToggleRow(
+	movePage,
+	"Подбор монет",
+	"Телепортирует к ближайшей монете CoinContainer",
+	false,
+	function(enabled)
+		coinAutoCollect = enabled
+	end
+)
+
+RunService.Heartbeat:Connect(function()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and speedEnabled then
+		if math.abs(hum.WalkSpeed - targetSpeed) > 0.2 then
+			hum.WalkSpeed = targetSpeed
+		end
+	end
+end)
+
+task.spawn(function()
+	while screenGui.Parent do
+		if coinAutoCollect then
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			local coinContainer = workspace:FindFirstChild("CoinContainer", true)
+			if root and coinContainer then
+				local nearestCoin, bestDist = nil, math.huge
+				for _, coin in ipairs(coinContainer:GetChildren()) do
+					local part = coin:IsA("BasePart") and coin or coin:FindFirstChildWhichIsA("BasePart")
+					if part then
+						local dist = (part.Position - root.Position).Magnitude
+						if dist < bestDist then
+							bestDist = dist
+							nearestCoin = part
+						end
+					end
+				end
+				if nearestCoin then
+					root.CFrame = nearestCoin.CFrame + Vector3.new(0, 1.5, 0)
+				end
+			end
+		end
+		task.wait(0.25)
+	end
+end)
+
+-- Вкладка 3: Интерфейс
+local uiPage, uiBtn = createPage("Вид", 3)
+uiBtn.MouseButton1Click:Connect(function() switchTab("Вид") end)
+
+createToggleRow(
+	uiPage,
+	"Плавный вход",
+	"Мягкая анимация масштаба при открытии окна",
+	true,
+	function() end
+)
+
+-- Кнопка сворачивания окна с анимацией
+local minimized = false
+toggleBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	toggleBtn.Text = minimized and "Открыть" or "Скрыть"
+	TweenService:Create(mainFrame, TWEEN_MED, {
+		Size = minimized and UDim2.fromOffset(480, 42) or UDim2.fromOffset(480, 310)
+	}):Play()
+end)
+
+-- Анимация появления окна при запуске
+switchTab("Роли")
+TweenService:Create(uiScale, TWEEN_MED, { Scale = 1 }):Play()
