@@ -1,0 +1,658 @@
+--// KATSUKO VISUAL - Modern GUI with Animated Shader-Like Backdrop
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+--// Состояние GUI
+local Config = {
+	AccentA = Color3.fromRGB(82, 128, 255),
+	AccentB = Color3.fromRGB(168, 72, 255),
+	AccentC = Color3.fromRGB(36, 224, 196),
+	Transparency = 0.10,
+	IconShape = "Rounded", -- "Rounded" | "Circle" | "Diamond"
+	Minimized = false,
+	Animating = false,
+}
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "KatsukoVisual_GUI"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+
+--// Фон с переливом "шейдерных" градиентных слоёв
+local shaderBg = Instance.new("Frame")
+shaderBg.Name = "ShaderBackdrop"
+shaderBg.Size = UDim2.fromScale(1, 1)
+shaderBg.BackgroundColor3 = Color3.fromRGB(10, 12, 20)
+shaderBg.BackgroundTransparency = 0.35
+shaderBg.BorderSizePixel = 0
+shaderBg.ZIndex = 1
+shaderBg.Parent = screenGui
+
+local bgGrad1 = Instance.new("UIGradient")
+bgGrad1.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 24, 48)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(42, 20, 68)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 42, 58)),
+})
+bgGrad1.Rotation = 25
+bgGrad1.Parent = shaderBg
+
+local shaderWave = Instance.new("Frame")
+shaderWave.Name = "ShaderWaveBlob"
+shaderWave.Size = UDim2.new(0.65, 0, 0.65, 0)
+shaderWave.Position = UDim2.fromScale(0.5, 0.5)
+shaderWave.AnchorPoint = Vector2.new(0.5, 0.5)
+shaderWave.BackgroundColor3 = Color3.new(1, 1, 1)
+shaderWave.BackgroundTransparency = 0.78
+shaderWave.BorderSizePixel = 0
+shaderWave.ZIndex = 2
+shaderWave.Parent = shaderBg
+
+local waveCorner = Instance.new("UICorner")
+waveCorner.CornerRadius = UDim.new(1, 0)
+waveCorner.Parent = shaderWave
+
+local waveGrad = Instance.new("UIGradient")
+waveGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Config.AccentA),
+	ColorSequenceKeypoint.new(0.5, Config.AccentB),
+	ColorSequenceKeypoint.new(1, Config.AccentC),
+})
+waveGrad.Parent = shaderWave
+
+-- Плавная анимация перелива фона
+local shaderTime = 0
+RunService.RenderStepped:Connect(function(dt)
+	shaderTime += dt
+	bgGrad1.Rotation = (shaderTime * 14) % 360
+	waveGrad.Rotation = -(shaderTime * 22) % 360
+
+	local px = 0.5 + math.sin(shaderTime * 0.55) * 0.14
+	local py = 0.5 + math.cos(shaderTime * 0.42) * 0.12
+	shaderWave.Position = UDim2.fromScale(px, py)
+	shaderWave.Rotation = math.sin(shaderTime * 0.35) * 18
+end)
+
+--// Интро KATSUKO VISUAL
+local introLayer = Instance.new("Frame")
+introLayer.Name = "IntroLayer"
+introLayer.Size = UDim2.fromScale(1, 1)
+introLayer.BackgroundColor3 = Color3.fromRGB(7, 8, 13)
+introLayer.BackgroundTransparency = 0
+introLayer.BorderSizePixel = 0
+introLayer.ZIndex = 60
+introLayer.Parent = screenGui
+
+local introBar = Instance.new("Frame")
+introBar.Size = UDim2.new(0, 0, 0, 3)
+introBar.Position = UDim2.fromScale(0.5, 0.53)
+introBar.AnchorPoint = Vector2.new(0.5, 0.5)
+introBar.BackgroundColor3 = Color3.new(1, 1, 1)
+introBar.BorderSizePixel = 0
+introBar.ZIndex = 62
+introBar.Parent = introLayer
+
+local introBarGrad = Instance.new("UIGradient")
+introBarGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Config.AccentA),
+	ColorSequenceKeypoint.new(0.5, Config.AccentB),
+	ColorSequenceKeypoint.new(1, Config.AccentC),
+})
+introBarGrad.Parent = introBar
+
+local introTitle = Instance.new("TextLabel")
+introTitle.Size = UDim2.new(0, 600, 0, 64)
+introTitle.Position = UDim2.fromScale(0.5, 0.49)
+introTitle.AnchorPoint = Vector2.new(0.5, 0.5)
+introTitle.BackgroundTransparency = 1
+introTitle.Text = "KATSUKO VISUAL"
+introTitle.TextColor3 = Color3.new(1, 1, 1)
+introTitle.TextTransparency = 1
+introTitle.Font = Enum.Font.GothamBlack
+introTitle.TextSize = 42
+introTitle.ZIndex = 62
+introTitle.Parent = introLayer
+
+--// Главное окно (в стиле скрина)
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 740, 0, 448)
+mainFrame.Position = UDim2.fromScale(0.5, 0.5)
+mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+mainFrame.BackgroundColor3 = Color3.fromRGB(14, 15, 22)
+mainFrame.BackgroundTransparency = Config.Transparency
+mainFrame.BorderSizePixel = 0
+mainFrame.Visible = false
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.ZIndex = 10
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 14)
+mainCorner.Parent = mainFrame
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Color3.fromRGB(48, 53, 76)
+mainStroke.Thickness = 1.2
+mainStroke.Parent = mainFrame
+
+-- Левый сайдбар
+local sidebar = Instance.new("Frame")
+sidebar.Name = "Sidebar"
+sidebar.Size = UDim2.new(0, 186, 1, 0)
+sidebar.BackgroundColor3 = Color3.fromRGB(18, 20, 29)
+sidebar.BackgroundTransparency = Config.Transparency
+sidebar.BorderSizePixel = 0
+sidebar.ZIndex = 11
+sidebar.Parent = mainFrame
+
+local sidebarCorner = Instance.new("UICorner")
+sidebarCorner.CornerRadius = UDim.new(0, 14)
+sidebarCorner.Parent = sidebar
+
+-- Логотип в сайдбаре
+local headerBox = Instance.new("Frame")
+headerBox.Size = UDim2.new(1, -24, 0, 48)
+headerBox.Position = UDim2.new(0, 12, 0, 14)
+headerBox.BackgroundColor3 = Color3.fromRGB(26, 29, 41)
+headerBox.BorderSizePixel = 0
+headerBox.ZIndex = 12
+headerBox.Parent = sidebar
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 10)
+headerCorner.Parent = headerBox
+
+local logoBadge = Instance.new("TextLabel")
+logoBadge.Size = UDim2.new(0, 32, 0, 32)
+logoBadge.Position = UDim2.new(0, 8, 0.5, 0)
+logoBadge.AnchorPoint = Vector2.new(0, 0.5)
+logoBadge.BackgroundColor3 = Config.AccentA
+logoBadge.Text = "KV"
+logoBadge.TextColor3 = Color3.new(1, 1, 1)
+logoBadge.Font = Enum.Font.GothamBlack
+logoBadge.TextSize = 13
+logoBadge.ZIndex = 13
+logoBadge.Parent = headerBox
+
+local logoBadgeCorner = Instance.new("UICorner")
+logoBadgeCorner.CornerRadius = UDim.new(0, 8)
+logoBadgeCorner.Parent = logoBadge
+
+local brandTitle = Instance.new("TextLabel")
+brandTitle.Size = UDim2.new(1, -48, 1, 0)
+brandTitle.Position = UDim2.new(0, 48, 0, 0)
+brandTitle.BackgroundTransparency = 1
+brandTitle.Text = "KATSUKO"
+brandTitle.TextColor3 = Color3.fromRGB(245, 247, 255)
+brandTitle.TextXAlignment = Enum.TextXAlignment.Left
+brandTitle.Font = Enum.Font.GothamBold
+brandTitle.TextSize = 14
+brandTitle.ZIndex = 13
+brandTitle.Parent = headerBox
+
+-- Вкладки Visual и Settings
+local visualTabBtn = Instance.new("TextButton")
+visualTabBtn.Size = UDim2.new(1, -24, 0, 38)
+visualTabBtn.Position = UDim2.new(0, 12, 0, 82)
+visualTabBtn.BackgroundColor3 = Config.AccentA
+visualTabBtn.BorderSizePixel = 0
+visualTabBtn.Text = "   Visual"
+visualTabBtn.TextColor3 = Color3.new(1, 1, 1)
+visualTabBtn.TextXAlignment = Enum.TextXAlignment.Left
+visualTabBtn.Font = Enum.Font.GothamSemibold
+visualTabBtn.TextSize = 13
+visualTabBtn.ZIndex = 12
+visualTabBtn.Parent = sidebar
+
+local visualTabCorner = Instance.new("UICorner")
+visualTabCorner.CornerRadius = UDim.new(0, 8)
+visualTabCorner.Parent = visualTabBtn
+
+local settingsTabBtn = Instance.new("TextButton")
+settingsTabBtn.Size = UDim2.new(1, -24, 0, 38)
+settingsTabBtn.Position = UDim2.new(0, 12, 0, 128)
+settingsTabBtn.BackgroundColor3 = Color3.fromRGB(24, 26, 37)
+settingsTabBtn.BorderSizePixel = 0
+settingsTabBtn.Text = "   Settings"
+settingsTabBtn.TextColor3 = Color3.fromRGB(175, 182, 205)
+settingsTabBtn.TextXAlignment = Enum.TextXAlignment.Left
+settingsTabBtn.Font = Enum.Font.GothamSemibold
+settingsTabBtn.TextSize = 13
+settingsTabBtn.ZIndex = 12
+settingsTabBtn.Parent = sidebar
+
+local settingsTabCorner = Instance.new("UICorner")
+settingsTabCorner.CornerRadius = UDim.new(0, 8)
+settingsTabCorner.Parent = settingsTabBtn
+
+-- Верхняя панель (поиск + крестик)
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, -198, 0, 46)
+topBar.Position = UDim2.new(0, 192, 0, 12)
+topBar.BackgroundTransparency = 1
+topBar.ZIndex = 12
+topBar.Parent = mainFrame
+
+local searchInput = Instance.new("TextBox")
+searchInput.Size = UDim2.new(1, -50, 1, 0)
+searchInput.BackgroundColor3 = Color3.fromRGB(22, 24, 34)
+searchInput.BorderSizePixel = 0
+searchInput.PlaceholderText = "Поиск..."
+searchInput.PlaceholderColor3 = Color3.fromRGB(125, 132, 158)
+searchInput.Text = ""
+searchInput.TextColor3 = Color3.fromRGB(240, 242, 250)
+searchInput.TextXAlignment = Enum.TextXAlignment.Left
+searchInput.ClearTextOnFocus = false
+searchInput.Font = Enum.Font.Gotham
+searchInput.TextSize = 13
+searchInput.ZIndex = 13
+searchInput.Parent = topBar
+
+local searchCorner = Instance.new("UICorner")
+searchCorner.CornerRadius = UDim.new(0, 9)
+searchCorner.Parent = searchInput
+
+local searchPad = Instance.new("UIPadding")
+searchPad.PaddingLeft = UDim.new(0, 14)
+searchPad.Parent = searchInput
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0, 40, 0, 40)
+closeButton.Position = UDim2.new(1, -40, 0.5, 0)
+closeButton.AnchorPoint = Vector2.new(0, 0.5)
+closeButton.BackgroundColor3 = Color3.fromRGB(32, 35, 49)
+closeButton.BorderSizePixel = 0
+closeButton.Text = "×"
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 20
+closeButton.ZIndex = 14
+closeButton.Parent = topBar
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 9)
+closeCorner.Parent = closeButton
+
+-- Свёрнутая иконка (в которую превращается меню по крестику)
+local miniIcon = Instance.new("TextButton")
+miniIcon.Name = "MinimizedIcon"
+miniIcon.Size = UDim2.new(0, 56, 0, 56)
+miniIcon.Position = UDim2.new(0.05, 0, 0.25, 0)
+miniIcon.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
+miniIcon.BorderSizePixel = 0
+miniIcon.Text = "KV"
+miniIcon.TextColor3 = Color3.new(1, 1, 1)
+miniIcon.Font = Enum.Font.GothamBlack
+miniIcon.TextSize = 16
+miniIcon.Visible = false
+miniIcon.Active = true
+miniIcon.Draggable = true
+miniIcon.ZIndex = 35
+miniIcon.Parent = screenGui
+
+local miniCorner = Instance.new("UICorner")
+miniCorner.CornerRadius = UDim.new(0, 14)
+miniCorner.Parent = miniIcon
+
+local miniStroke = Instance.new("UIStroke")
+miniStroke.Color = Config.AccentA
+miniStroke.Thickness = 2
+miniStroke.Parent = miniIcon
+
+local function applyIconShape()
+	if Config.IconShape == "Circle" then
+		miniCorner.CornerRadius = UDim.new(1, 0)
+		miniIcon.Rotation = 0
+		miniIcon.Text = "KV"
+	elseif Config.IconShape == "Diamond" then
+		miniCorner.CornerRadius = UDim.new(0, 10)
+		miniIcon.Rotation = 45
+		miniIcon.Text = ""
+	else
+		miniCorner.CornerRadius = UDim.new(0, 14)
+		miniIcon.Rotation = 0
+		miniIcon.Text = "KV"
+	end
+end
+
+-- Контент Visual
+local visualContainer = Instance.new("ScrollingFrame")
+visualContainer.Size = UDim2.new(1, -206, 1, -72)
+visualContainer.Position = UDim2.new(0, 194, 0, 66)
+visualContainer.BackgroundTransparency = 1
+visualContainer.BorderSizePixel = 0
+visualContainer.ScrollBarThickness = 4
+visualContainer.CanvasSize = UDim2.new(0, 0, 0, 420)
+visualContainer.ZIndex = 12
+visualContainer.Parent = mainFrame
+
+local visualGrid = Instance.new("UIGridLayout")
+visualGrid.CellSize = UDim2.new(0.485, 0, 0, 66)
+visualGrid.CellPadding = UDim2.new(0.02, 0, 0, 10)
+visualGrid.SortOrder = Enum.SortOrder.LayoutOrder
+visualGrid.Parent = visualContainer
+
+local previewCards = {}
+local sampleItems = {
+	{ title = "Aura", desc = "Слот под 10 стилей аур" },
+	{ title = "Shader Glow", desc = "Мягкое свечение и контраст" },
+	{ title = "Trail FX", desc = "Динамический след движения" },
+	{ title = "Halo / Sphere", desc = "3D-элементы над игроком" },
+}
+
+for i, info in ipairs(sampleItems) do
+	local card = Instance.new("Frame")
+	card.LayoutOrder = i
+	card.BackgroundColor3 = Color3.fromRGB(24, 26, 38)
+	card.BorderSizePixel = 0
+	card.ZIndex = 13
+	card.Parent = visualContainer
+
+	local cc = Instance.new("UICorner")
+	cc.CornerRadius = UDim.new(0, 10)
+	cc.Parent = card
+
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, -20, 0, 22)
+	t.Position = UDim2.new(0, 12, 0, 10)
+	t.BackgroundTransparency = 1
+	t.Text = info.title
+	t.TextColor3 = Color3.fromRGB(242, 244, 252)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.Font = Enum.Font.GothamBold
+	t.TextSize = 13
+	t.ZIndex = 14
+	t.Parent = card
+
+	local d = Instance.new("TextLabel")
+	d.Size = UDim2.new(1, -20, 0, 20)
+	d.Position = UDim2.new(0, 12, 0, 33)
+	d.BackgroundTransparency = 1
+	d.Text = info.desc
+	d.TextColor3 = Color3.fromRGB(145, 152, 178)
+	d.TextXAlignment = Enum.TextXAlignment.Left
+	d.Font = Enum.Font.Gotham
+	d.TextSize = 11
+	d.ZIndex = 14
+	d.Parent = card
+
+	table.insert(previewCards, { Card = card, Search = string.lower(info.title .. " " .. info.desc) })
+end
+
+searchInput:GetPropertyChangedSignal("Text"):Connect(function()
+	local q = string.lower(searchInput.Text)
+	for _, item in ipairs(previewCards) do
+		item.Card.Visible = (q == "" or string.find(item.Search, q, 1, true) ~= nil)
+	end
+end)
+
+-- Контент Settings (кастомизация GUI + форма иконки)
+local settingsContainer = Instance.new("ScrollingFrame")
+settingsContainer.Size = UDim2.new(1, -206, 1, -72)
+settingsContainer.Position = UDim2.new(0, 194, 0, 66)
+settingsContainer.BackgroundTransparency = 1
+settingsContainer.BorderSizePixel = 0
+settingsContainer.ScrollBarThickness = 4
+settingsContainer.CanvasSize = UDim2.new(0, 0, 0, 360)
+settingsContainer.Visible = false
+settingsContainer.ZIndex = 12
+settingsContainer.Parent = mainFrame
+
+local settingsList = Instance.new("UIListLayout")
+settingsList.Padding = UDim.new(0, 12)
+settingsList.SortOrder = Enum.SortOrder.LayoutOrder
+settingsList.Parent = settingsContainer
+
+local activeTab = "Visual"
+
+local function refreshTabs()
+	local isV = (activeTab == "Visual")
+	visualContainer.Visible = isV
+	settingsContainer.Visible = not isV
+	visualTabBtn.BackgroundColor3 = isV and Config.AccentA or Color3.fromRGB(24, 26, 37)
+	visualTabBtn.TextColor3 = isV and Color3.new(1, 1, 1) or Color3.fromRGB(175, 182, 205)
+	settingsTabBtn.BackgroundColor3 = (not isV) and Config.AccentA or Color3.fromRGB(24, 26, 37)
+	settingsTabBtn.TextColor3 = (not isV) and Color3.new(1, 1, 1) or Color3.fromRGB(175, 182, 205)
+end
+
+local function applyAccent()
+	logoBadge.BackgroundColor3 = Config.AccentA
+	miniStroke.Color = Config.AccentA
+	waveGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Config.AccentA),
+		ColorSequenceKeypoint.new(0.5, Config.AccentB),
+		ColorSequenceKeypoint.new(1, Config.AccentC),
+	})
+	introBarGrad.Color = waveGrad.Color
+	refreshTabs()
+end
+
+local function makeRow(order, titleText)
+	local box = Instance.new("Frame")
+	box.Size = UDim2.new(1, -8, 0, 84)
+	box.LayoutOrder = order
+	box.BackgroundColor3 = Color3.fromRGB(24, 26, 38)
+	box.BorderSizePixel = 0
+	box.ZIndex = 13
+	box.Parent = settingsContainer
+
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 10)
+	cr.Parent = box
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -24, 0, 22)
+	lbl.Position = UDim2.new(0, 12, 0, 8)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = titleText
+	lbl.TextColor3 = Color3.new(1, 1, 1)
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 13
+	lbl.ZIndex = 14
+	lbl.Parent = box
+
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -24, 0, 36)
+	row.Position = UDim2.new(0, 12, 0, 38)
+	row.BackgroundTransparency = 1
+	row.ZIndex = 14
+	row.Parent = box
+
+	local hl = Instance.new("UIListLayout")
+	hl.FillDirection = Enum.FillDirection.Horizontal
+	hl.Padding = UDim.new(0, 8)
+	hl.Parent = row
+
+	return row
+end
+
+-- Цветовые акценты
+local colorRow = makeRow(1, "Акцент GUI и волн фона")
+local palettes = {
+	{ name = "Cobalt", a = Color3.fromRGB(82, 128, 255), b = Color3.fromRGB(168, 72, 255), c = Color3.fromRGB(36, 224, 196) },
+	{ name = "Neon Rose", a = Color3.fromRGB(255, 68, 120), b = Color3.fromRGB(145, 72, 255), c = Color3.fromRGB(255, 150, 65) },
+	{ name = "Mint", a = Color3.fromRGB(25, 215, 165), b = Color3.fromRGB(55, 145, 255), c = Color3.fromRGB(140, 245, 110) },
+}
+for _, p in ipairs(palettes) do
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 115, 1, 0)
+	btn.BackgroundColor3 = p.a
+	btn.BorderSizePixel = 0
+	btn.Text = p.name
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 12
+	btn.ZIndex = 15
+	btn.Parent = colorRow
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+	btn.MouseButton1Click:Connect(function()
+		Config.AccentA, Config.AccentB, Config.AccentC = p.a, p.b, p.c
+		applyAccent()
+	end)
+end
+
+-- Прозрачность окон
+local alphaRow = makeRow(2, "Прозрачность GUI")
+local alphas = {
+	{ name = "Solid", val = 0.05 },
+	{ name = "Balanced", val = 0.14 },
+	{ name = "Glass", val = 0.32 },
+}
+for _, a in ipairs(alphas) do
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 115, 1, 0)
+	btn.BackgroundColor3 = Color3.fromRGB(36, 39, 55)
+	btn.BorderSizePixel = 0
+	btn.Text = a.name
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 12
+	btn.ZIndex = 15
+	btn.Parent = alphaRow
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+	btn.MouseButton1Click:Connect(function()
+		Config.Transparency = a.val
+		mainFrame.BackgroundTransparency = a.val
+		sidebar.BackgroundTransparency = a.val
+	end)
+end
+
+-- Форма иконки при сворачивании
+local shapeRow = makeRow(3, "Форма иконки при сворачивании")
+local shapeList = {
+	{ id = "Rounded", text = "Скруглённая" },
+	{ id = "Circle", text = "Круг" },
+	{ id = "Diamond", text = "Ромб" },
+}
+for _, s in ipairs(shapeList) do
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 120, 1, 0)
+	btn.BackgroundColor3 = Color3.fromRGB(36, 39, 55)
+	btn.BorderSizePixel = 0
+	btn.Text = s.text
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 12
+	btn.ZIndex = 15
+	btn.Parent = shapeRow
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 7)
+	btn.MouseButton1Click:Connect(function()
+		Config.IconShape = s.id
+		applyIconShape()
+	end)
+end
+
+visualTabBtn.MouseButton1Click:Connect(function()
+	activeTab = "Visual"
+	refreshTabs()
+end)
+
+settingsTabBtn.MouseButton1Click:Connect(function()
+	activeTab = "Settings"
+	refreshTabs()
+end)
+
+-- Анимация превращения в иконку и обратно
+local function toIcon()
+	if Config.Animating or Config.Minimized then return end
+	Config.Animating = true
+	Config.Minimized = true
+
+	local t1 = TweenService:Create(mainFrame, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+		Size = UDim2.new(0, 56, 0, 56),
+		Position = miniIcon.Position,
+		BackgroundTransparency = 1,
+	})
+	t1:Play()
+	t1.Completed:Wait()
+
+	mainFrame.Visible = false
+	applyIconShape()
+	miniIcon.Size = UDim2.new(0, 8, 0, 8)
+	miniIcon.Visible = true
+
+	local t2 = TweenService:Create(miniIcon, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 56, 0, 56),
+	})
+	t2:Play()
+	t2.Completed:Wait()
+	Config.Animating = false
+end
+
+local function toWindow()
+	if Config.Animating or not Config.Minimized then return end
+	Config.Animating = true
+	Config.Minimized = false
+
+	local t1 = TweenService:Create(miniIcon, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Size = UDim2.new(0, 10, 0, 10),
+	})
+	t1:Play()
+	t1.Completed:Wait()
+	miniIcon.Visible = false
+
+	mainFrame.Size = UDim2.new(0, 90, 0, 90)
+	mainFrame.Position = UDim2.fromScale(0.5, 0.5)
+	mainFrame.BackgroundTransparency = Config.Transparency
+	mainFrame.Visible = true
+
+	local t2 = TweenService:Create(mainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 740, 0, 448),
+	})
+	t2:Play()
+	t2.Completed:Wait()
+	Config.Animating = false
+end
+
+closeButton.MouseButton1Click:Connect(toIcon)
+miniIcon.MouseButton1Click:Connect(toWindow)
+
+UserInputService.InputBegan:Connect(function(input, gp)
+	if gp then return end
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		if Config.Minimized then toWindow() else toIcon() end
+	end
+end)
+
+-- Запуск интро
+task.spawn(function()
+	TweenService:Create(introBar, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 320, 0, 3),
+	}):Play()
+	TweenService:Create(introTitle, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		TextTransparency = 0,
+		Position = UDim2.fromScale(0.5, 0.47),
+	}):Play()
+
+	task.wait(1.1)
+
+	TweenService:Create(introTitle, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TextTransparency = 1,
+	}):Play()
+	TweenService:Create(introBar, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Size = UDim2.new(0, 0, 0, 3),
+	}):Play()
+
+	local fade = TweenService:Create(introLayer, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		BackgroundTransparency = 1,
+	})
+	fade:Play()
+	fade.Completed:Wait()
+	introLayer:Destroy()
+
+	mainFrame.Size = UDim2.new(0, 620, 0, 380)
+	mainFrame.Visible = true
+	TweenService:Create(mainFrame, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 740, 0, 448),
+	}):Play()
+end)
